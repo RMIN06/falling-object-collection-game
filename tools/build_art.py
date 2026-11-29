@@ -14,13 +14,11 @@ PALETTE = [
 ]
 
 
-def index_pixels(image, transparent=False, emphasize_green=False):
+def index_pixels(image, transparent=False):
     result = bytearray()
     for red, green, blue, alpha in image.convert("RGBA").get_flattened_data():
         if transparent and alpha < 128:
             result.append(255)
-        elif emphasize_green and green > red * 1.08 and green > blue * 1.3:
-            result.append(10 if green > 180 else 2 if green > 70 else 0)
         else:
             result.append(min(range(16), key=lambda i: (
                 (red - PALETTE[i][0]) ** 2 + (green - PALETTE[i][1]) ** 2
@@ -31,6 +29,15 @@ def index_pixels(image, transparent=False, emphasize_green=False):
 
 def cutout(filename):
     image = Image.open(DOCS / filename).convert("RGBA")
+    if filename == "coin-small.jpg":
+        # The gray checker and silver rim touch in this image. Mask the rim
+        # as a circle so clearing the checker cannot eat into the coin.
+        alpha = Image.new("L", image.size)
+        bounds = (0.103, 0.098, 0.912, 0.909)
+        box = tuple(round(fraction * edge) for fraction, edge in zip(bounds, image.size * 2))
+        ImageDraw.Draw(alpha).ellipse(box, fill=255)
+        image.putalpha(alpha)
+        return image.crop(image.getbbox())
     pixels = image.load()
     # White and light gray belong to the supplied paper/checker backgrounds.
     # Their colors also occur inside the artwork, so only clear connected edges.
@@ -49,10 +56,10 @@ def cutout(filename):
 
 def make_sprite(filename):
     artwork = cutout(filename)
-    artwork.thumbnail((10, 20), Image.Resampling.LANCZOS)
-    canvas = Image.new("RGBA", (12, 24))
-    canvas.paste(artwork, ((12 - artwork.width) // 2, (24 - artwork.height) // 2))
-    colors = index_pixels(canvas, transparent=True, emphasize_green=filename == "bucket.png")
+    artwork.thumbnail((22, 22), Image.Resampling.LANCZOS)
+    canvas = Image.new("RGBA", (24, 24))
+    canvas.paste(artwork, ((24 - artwork.width) // 2, (24 - artwork.height) // 2))
+    colors = index_pixels(canvas, transparent=True)
     if filename in ("bomb.jpg", "bucket.png"):
         alpha = canvas.getchannel("A").point(lambda value: 255 if value >= 128 else 0)
         outline = alpha.filter(ImageFilter.MaxFilter(3))
@@ -65,17 +72,37 @@ def make_sprite(filename):
 
 def make_backgrounds():
     with Image.open(DOCS / "playfield-background.jpg") as source:
-        field = ImageOps.fit(source.convert("RGB"), (160, 100), Image.Resampling.LANCZOS)
-    ImageDraw.Draw(field).rectangle((0, 0, 159, 7), fill=PALETTE[0])
+        jungle = ImageOps.fit(source.convert("RGB"), (320, 200), Image.Resampling.LANCZOS)
+    field = jungle.copy()
+    ImageDraw.Draw(field).rectangle((0, 0, 319, 15), fill=PALETTE[0])
 
-    menu = field.copy()
+    menu = jungle.copy()
     draw = ImageDraw.Draw(menu)
-    draw.rectangle((0, 0, 159, 7), fill=PALETTE[2])
-    draw.rectangle((12, 21, 147, 84), fill=PALETTE[0], outline=PALETTE[6], width=2)
+    draw.rounded_rectangle((24, 42, 295, 171), radius=6,
+                           fill=PALETTE[0], outline=PALETTE[6], width=2)
     ribbon = cutout("title-background.jpg")
-    ribbon.thumbnail((120, 29), Image.Resampling.LANCZOS)
-    menu.paste(ribbon, ((160 - ribbon.width) // 2, 10), ribbon)
-    return index_pixels(menu, emphasize_green=True), index_pixels(field, emphasize_green=True)
+    ribbon.thumbnail((180, 61), Image.Resampling.LANCZOS)
+    menu.paste(ribbon, ((320 - ribbon.width) // 2, 19), ribbon)
+    return menu, field
+
+
+def pack_background(image):
+    # Ordered dithering keeps the fine textures and avoids large flat patches.
+    bayer = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
+    pixels = bytearray()
+    for i, (red, green, blue) in enumerate(image.get_flattened_data()):
+        x, y = i % 320, i // 320
+        # Keep the flat lawn smooth and use restrained dithering at the edges.
+        if 78 <= red <= 140 and 110 <= green <= 177 and green > red * 1.13 and blue < green * 0.58:
+            pixels.append(2)
+            continue
+        shift = (bayer[y % 4][x % 4] - 7.5) * 1.7 if red or green or blue else 0
+        pixels.append(min(range(16), key=lambda color: (
+            (red + shift - PALETTE[color][0]) ** 2
+            + (green + shift - PALETTE[color][1]) ** 2
+            + (blue + shift - PALETTE[color][2]) ** 2
+        )))
+    return bytes((first << 4) | second for first, second in zip(pixels[::2], pixels[1::2]))
 
 
 def make_font():
@@ -96,7 +123,9 @@ def main():
     menu, field = make_backgrounds()
     objects = ["coin-small.jpg", "coin-gold.jpg", "diamond.jpg", "bomb.jpg", "bucket.png"]
     sprites = b"".join(make_sprite(name) for name in objects)
-    (DOCS / "COINART.DAT").write_bytes(menu + field + sprites + make_font())
+    (DOCS / "COINART.DAT").write_bytes(sprites + make_font())
+    (DOCS / "MENU.DAT").write_bytes(pack_background(menu))
+    (DOCS / "FIELD.DAT").write_bytes(pack_background(field))
 
 
 if __name__ == "__main__":

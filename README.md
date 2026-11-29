@@ -20,12 +20,13 @@ The small coin scores **5 points**, the gold coin scores **10**, and the diamond
 
 ## Build and run
 
-From the repository root, assemble with NASM and put the converted artwork alongside the program.
+From the repository root, run the Windows PowerShell build script with NASM on your PATH.
 
 ```powershell
-nasm src/game.asm -o build/game.com -l build/game.lst
-Copy-Item docs/COINART.DAT build/
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1
 ```
+
+The script joins the six assembly files into `build/game-all.asm`, assembles one `GAME.COM`, and copies its artwork files. To use a NASM installation outside your PATH, pass `-Nasm "C:\path\to\nasm.exe"`.
 
 Mount the `build` folder in DOSBox. Replace the example path with your local path.
 
@@ -35,27 +36,35 @@ c:
 game.com
 ```
 
-Keep **GAME.COM** and **COINART.DAT** together. The repository already includes the converted artwork.
+Keep **GAME.COM**, **COINART.DAT**, **MENU.DAT**, and **FIELD.DAT** together. The repository includes all three converted artwork files.
+
+For submission, include the six `.asm` files in `src/`, `tools/build.ps1`, and the three `.DAT` files in `docs/`. The build script uses these paths to assemble the complete game.
 
 ## Graphics
 
 ![DOSBox captures of the title screen, jungle playfield, and game over menu](docs/phase2-preview.png)
 
-The graphics use the course book’s **320 × 200 video mode** and a **16-color** palette. The same ribbon and jungle scene frame the title and end menus. Gameplay uses the jungle background, and each object still occupies its original **3 × 3 collision area**.
+The graphics use the course book’s **320 × 200 video mode** and a **16-color** palette. The backgrounds are converted directly to 320 × 200. Each sprite occupies a **24 × 24 pixel** area, equal to three by three 8-pixel character cells.
 
-The original PNG and JPEG artwork is in `docs/`. If you replace it, regenerate the DOS data file with **Python and Pillow 13** and copy it back into the build folder.
+The original PNG and JPEG artwork is in `docs/`. If you replace it, regenerate the DOS data files with **Python and Pillow 13**, then rebuild.
 
 ```powershell
 python tools/build_art.py
-Copy-Item docs/COINART.DAT build/
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1
 ```
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
-| `src/game.asm` | Graphics, input, timer, collision detection, and screen flow |
-| `docs/COINART.DAT` | Converted backgrounds, sprites, and font |
+| `src/game.asm` | Entry point, round flow, and exit |
+| `src/data.asm` | Screen text, artwork buffers, and game state |
+| `src/graphics.asm` | Artwork loading, drawing, and sprite restoration |
+| `src/input.asm` | Keyboard input, BIOS timer interrupts, and start prompt blinking |
+| `src/gameplay.asm` | Countdown, movement, falling objects, collision, and pause |
+| `src/screens.asm` | Title, HUD, and game-over screens |
+| `docs/COINART.DAT`, `MENU.DAT`, `FIELD.DAT` | Converted sprites, font, and backgrounds |
+| `tools/build.ps1` | Combines the assembly files and builds the DOS program |
 | `docs/PROJECT_SPEC.md` | Course requirements |
 | `docs/PHASE1_PLAN.md` | Phase 1 checklist |
 | `tools/build_art.py` | Artwork converter |
