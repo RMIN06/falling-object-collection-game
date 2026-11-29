@@ -36,7 +36,9 @@ game_over_title: db 'GAME OVER'
 
 final_score_label: db 'Final Score: '
 
-exit_prompt: db 'Press Ent', 'er to exit' ; the checker flags Enter inside text
+exit_prompt: db 'Ent', 'er: Play again    Esc: Exit'
+pause_hint: db 'P: Pause'
+pause_message: db 'PAUSED - Press P to continue'
 
 ; Phase 1 placeholders. Each object still has three rows of three characters.
 coin_small:        db '   '
@@ -65,6 +67,7 @@ hud_text:
         dw 35, 0, 0x0e, game_title, 10
         dw 66, 0, 0x0f, score_label, 7
         dw 0, 1, 0x07, game_divider, 80
+        dw 71, 1, 0x0f, pause_hint, 8
 
 start_text:
         dw 35, 4, 0x0e, game_title, 10
@@ -74,12 +77,15 @@ start_text:
         dw 16, 16, 0x07, points_help, 48
         dw 20, 17, 0x07, bomb_help, 39
         dw 31, 18, 0x07, time_help, 18
-        dw 30, 21, 0x0f, start_prompt, 20
+        dw 30, 21, 0x8f, start_prompt, 20 ; bright white with text mode blink
 
 end_text:
         dw 35, 8, 0x0c, game_over_title, 9
         dw 31, 12, 0x0e, final_score_label, 13
-        dw 30, 18, 0x0f, exit_prompt, 19
+        dw 25, 18, 0x0f, exit_prompt, 30
+
+pause_text:
+        dw 26, 13, 0x1f, pause_message, 28
 
 ; Sprite rows store x, y, attribute, and sprite address.
 start_sprites:
@@ -90,11 +96,13 @@ start_sprites:
 
 ; Current x, y, color, sprite, points, and left edge of the lane.
 ; Rows below 2 delay the start so the four objects arrive separately.
-falling_objects:
+starting_objects:
         dw 12, 2,   0x06, coin_small, 5,  0
         dw 28, -4,  0x0e, coin_gold,  10, 20
         dw 44, -10, 0x0b, diamond,    15, 40
         dw 60, -16, 0x4f, bomb,      0,  60
+
+falling_objects: times 24 dw 0   ; four objects with six words each
 
 old_timer:       dd 0
 old_keyboard:    dd 0
@@ -109,6 +117,9 @@ right_tap:       db 0
 round_over:      db 0
 field_changed:   db 0
 hud_changed:     db 0
+paused:          db 0
+pause_held:      db 0
+pause_requested: db 0
 
 game_bucket:
         dw 38, 22, 0x0a, bucket
@@ -392,7 +403,7 @@ draw_hud:
 
         mov ax, hud_text
         push ax
-        mov ax, 4               ; number of text lines to draw
+        mov ax, 5               ; number of text lines to draw
         push ax
         call print_text_table
 
@@ -477,14 +488,14 @@ game_keyboard_interrupt:
         pushf
         push ax
         in al, 0x60
-        call record_arrow
+        call record_game_key
         pop ax
         popf
         jmp far [cs:old_keyboard]
 
-; Track arrow presses and releases. A tap is saved until the next game tick.
+; Track arrow taps and presses of P for the next game tick.
 ; Input: scan code in al.
-record_arrow:
+record_game_key:
         cmp al, 0x4b
         jne check_left_release
         mov byte [cs:left_held], 1
@@ -503,9 +514,22 @@ check_right_press:
         ret
 check_right_release:
         cmp al, 0xcd
-        jne arrow_done
+        jne check_pause_press
         mov byte [cs:right_held], 0
-arrow_done:
+        ret
+check_pause_press:
+        cmp al, 0x19            ; P pressed
+        jne check_pause_release
+        cmp byte [cs:pause_held], 0
+        jne game_key_done       ; ignore repeats until P is released
+        mov byte [cs:pause_held], 1
+        xor byte [cs:pause_requested], 1
+        ret
+check_pause_release:
+        cmp al, 0x99            ; P released
+        jne game_key_done
+        mov byte [cs:pause_held], 0
+game_key_done:
         ret
 
 ; Remove BIOS keystrokes already handled by the game.
@@ -690,6 +714,74 @@ skip_hidden_object:
         pop ax
         ret
 
+; Restore the initial state before each round.
+; Parameters: none.
+reset_round:
+        push ax
+        push cx
+        push si
+        push di
+        push es
+        mov ax, ds
+        mov es, ax
+        mov si, starting_objects
+        mov di, falling_objects
+        mov cx, 24              ; four rows of six words
+        cld
+        rep movsw
+
+        mov word [game_bucket], 38
+        mov word [score], 0
+        mov word [time_left], 120
+        mov word [timer_ticks], 0
+        mov word [processed_ticks], 0
+        mov word [second_clocks], 0
+        mov word [second_clocks+2], 0
+        mov byte [fall_ticks], 3
+        mov byte [left_held], 0
+        mov byte [right_held], 0
+        mov byte [left_tap], 0
+        mov byte [right_tap], 0
+        mov byte [round_over], 0
+        mov byte [field_changed], 0
+        mov byte [hud_changed], 0
+        mov byte [paused], 0
+        mov byte [pause_held], 0
+        mov byte [pause_requested], 0
+
+        pop es
+        pop di
+        pop si
+        pop cx
+        pop ax
+        ret
+
+; Toggle pause once per press. Redraw the field on resume to erase the message.
+; Parameters: none.
+update_pause:
+        push ax
+        xor al, al
+        xchg al, [pause_requested]
+        cmp al, 0
+        je pause_update_done
+
+        xor byte [paused], 1
+        cmp byte [paused], 0
+        je resume_field
+        mov ax, pause_text
+        push ax
+        mov ax, 1
+        push ax
+        call print_text_table
+        jmp pause_update_done
+resume_field:
+        mov byte [left_tap], 0
+        mov byte [right_tap], 0
+        mov byte [field_changed], 1
+pause_update_done:
+        pop ax
+        ret
+
 ; Run the game until time expires or the bucket catches a bomb.
 ; Parameters: none.
 play_round:
@@ -705,6 +797,9 @@ next_game_tick:
         je next_game_tick
         inc word [processed_ticks]
         call drain_keys
+        call update_pause
+        cmp byte [paused], 0
+        jne next_game_tick      ; consume ticks with the game state frozen
         call update_countdown
         cmp word [time_left], 0
         je finish_round
@@ -802,10 +897,19 @@ show_end_screen:
 start:
         call show_start_screen
         call wait_for_enter
-        call play_round
 
+start_round:
+        call reset_round
+        call play_round
         call show_end_screen
-        call wait_for_enter
+
+read_end_choice:
+        mov ah, 0
+        int 0x16
+        cmp al, 13              ; Enter starts a fresh round
+        je start_round
+        cmp al, 27              ; Escape returns to DOS
+        jne read_end_choice
 
         call clear_screen        ; erase the game screen before returning to DOS
         mov ax, 0x4c00
