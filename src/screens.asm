@@ -36,9 +36,17 @@ show_start_screen:
         mov si, menu_file
         call paint_background
 
+        mov byte [title_scale], 1
+        mov ax, title_text
+        push ax
+        mov ax, 1
+        push ax
+        call print_text_table
+        mov byte [title_scale], 0
+
         mov ax, start_text
         push ax
-        mov ax, 4               ; number of text lines to draw
+        mov ax, 6               ; three controls and three credit lines
         push ax
         call print_text_table
 

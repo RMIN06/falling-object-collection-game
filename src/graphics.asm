@@ -92,7 +92,7 @@ background_pixel_pair:
         pop ax
         ret
 
-; Draw an 8 by 8 font glyph at pixel (cx, dx).
+; Draw an 8 by 8 font glyph, doubled when title_scale is set.
 ; Input: al is the character and bl contains foreground and background colors.
 ; Background 15 means draw only the foreground pixels.
 draw_glyph:
@@ -132,13 +132,31 @@ glyph_ink:
 glyph_plot:
         mov ah, 0x0c
         int 0x10
+        cmp byte [title_scale], 0
+        je glyph_skip
+        inc cx
+        int 0x10
+        inc dx
+        int 0x10
+        dec cx
+        int 0x10
+        dec dx
 glyph_skip:
         pop ax
         inc cx
+        cmp byte [title_scale], 0
+        je glyph_column_done
+        inc cx
+glyph_column_done:
         dec di
         jnz glyph_pixel
         sub cx, 8
         inc dx
+        cmp byte [title_scale], 0
+        je glyph_row_done
+        sub cx, 8
+        inc dx
+glyph_row_done:
         inc si
         dec bp
         jnz glyph_row
@@ -181,6 +199,10 @@ next_string_character:
         lodsb
         call draw_glyph
         add cx, 8
+        cmp byte [title_scale], 0
+        je string_character_done
+        add cx, 8
+string_character_done:
         dec di
         jmp next_string_character
 print_string_done:

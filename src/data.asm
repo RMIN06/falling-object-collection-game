@@ -11,6 +11,10 @@ points_help: db 'COINS SCORE 5 / 10 / 15'
 bomb_help: db 'DODGE BOMBS     P TO PAUSE'
 start_prompt: db 'PRESS ENT', 'ER TO START'
 blank_prompt: times 20 db ' '
+credit_intro: db '   Made with Love and Passion by    '
+credit_first: db '        Muhammad Ibrahim and        '
+credit_second: db '       Muhammad Hassaan Sajid       '
+title_scale: db 0
 game_over_title: db 'GAME OVER'
 final_score_label: db 'FINAL SCORE'
 exit_prompt: db 'ENT', 'ER: PLAY AGAIN   ESC: EXIT'
@@ -32,10 +36,14 @@ resume_text:
 pause_text:
         dw 10, 1, 0x0e, pause_message, 20
 start_text:
-        dw 15, 5, 0xf0, game_title, 10
         dw 9, 13, 0x0f, movement_help, 22
         dw 9, 15, 0x0e, points_help, 23
         dw 8, 17, 0x0a, bomb_help, 26
+        dw 2, 21, 0x07, credit_intro, 36
+        dw 2, 22, 0x0f, credit_first, 36
+        dw 2, 23, 0x0f, credit_second, 36
+title_text:
+        dw 10, 5, 0x0e, game_title, 10
 end_text:
         dw 15, 5, 0xf0, game_over_title, 9
         dw 14, 12, 0x0f, final_score_label, 11
