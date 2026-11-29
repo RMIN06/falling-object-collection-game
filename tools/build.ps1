@@ -5,13 +5,7 @@ $root = Split-Path -Parent $PSScriptRoot
 Push-Location -LiteralPath $root
 try {
     New-Item -ItemType Directory -Path build -Force | Out-Null
-    $sources = 'game.asm', 'data.asm', 'graphics.asm', 'input.asm', 'gameplay.asm', 'screens.asm'
-    $sections = foreach ($source in $sources) {
-        Get-Content -LiteralPath (Join-Path 'src' $source) -Raw
-    }
-    Set-Content -LiteralPath 'build/game-all.asm' -Encoding ascii -Value ($sections -join "`r`n")
-
-    & $Nasm -Werror build/game-all.asm -o build/game.com -l build/game.lst
+    & $Nasm -Werror -I src/ -f bin src/game.asm -o build/game.com -l build/game.lst
     if ($LASTEXITCODE -ne 0) {
         throw "NASM failed with exit code $LASTEXITCODE."
     }

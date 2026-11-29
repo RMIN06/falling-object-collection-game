@@ -26,7 +26,7 @@ From the repository root, run the Windows PowerShell build script with NASM on y
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1
 ```
 
-The script joins the six assembly files into `build/game-all.asm`, assembles one `GAME.COM`, and copies its artwork files. To use a NASM installation outside your PATH, pass `-Nasm "C:\path\to\nasm.exe"`.
+The script assembles `src/game.asm`, which includes the other five assembly files, and copies the artwork. To use a NASM installation outside your PATH, pass `-Nasm "C:\path\to\nasm.exe"`.
 
 Mount the `build` folder in DOSBox. Replace the example path with your local path.
 
@@ -37,6 +37,13 @@ game.com
 ```
 
 Keep **GAME.COM**, **COINART.DAT**, **MENU.DAT**, and **FIELD.DAT** together. The repository includes all three converted artwork files.
+
+If you already have DOS NASM in your mounted folder, copy all six `.asm` files and the three `.DAT` files there. Then build and run from the DOSBox prompt.
+
+```dos
+nasm game.asm -f bin -o game.com
+game.com
+```
 
 For submission, include the six `.asm` files in `src/`, `tools/build.ps1`, and the three `.DAT` files in `docs/`. The build script uses these paths to assemble the complete game.
 
@@ -64,7 +71,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1
 | `src/gameplay.asm` | Countdown, movement, falling objects, collision, and pause |
 | `src/screens.asm` | Title, HUD, and game-over screens |
 | `docs/COINART.DAT`, `MENU.DAT`, `FIELD.DAT` | Converted sprites, font, and backgrounds |
-| `tools/build.ps1` | Combines the assembly files and builds the DOS program |
+| `tools/build.ps1` | Builds the DOS program and copies artwork |
 | `docs/PROJECT_SPEC.md` | Course requirements |
 | `docs/PHASE1_PLAN.md` | Phase 1 checklist |
 | `tools/build_art.py` | Artwork converter |

@@ -23,7 +23,7 @@ start:
         int 0x21
 ```
 
-Assemble with `nasm src/game.asm -o build/game.com -l build/game.lst`.
+For the multi-file game, assemble from the repository root with `nasm -I src/ src/game.asm -o build/game.com -l build/game.lst`.
 
 ## 2. Allowed
 
@@ -56,12 +56,14 @@ Everything below appears in the book's own examples. Use these freely.
 | `shl ax, 3`, `shr ax, 2` (count other than 1) | Not on the 8088. Use `mov cl, 3` then `shl ax, cl` |
 | `imul`, `movzx`, `movsx`, `enter`, `leave`, `bound` | Not on the 8088 |
 | `eax`, `ebx`, `ecx`, `edx`, `esi`, `edi`, `ebp`, `esp` | 32-bit registers belong to the protected mode chapter, not our course so far |
-| `equ`, `%define`, `%macro`, `%include`, `%assign`, `struc` | Not taught in the book |
+| `equ`, `%define`, `%macro`, `%assign`, `struc` | Not taught in the book |
 | `proc`, `endp`, `.model`, `.data`, `.code`, `assume` | That is MASM style. The book uses NASM |
 | Hooking `INT 8` or `INT 9`, using `in` / `out` | Chapter 9. Phase 2 only |
 | Printing the game with `INT 10h` or `INT 21h` text services | We draw directly into video memory instead (chapter 6) |
 
 ## 4. Ask the student first
+
+The Phase 2 submission uses `%include` in `src/game.asm` to assemble its five companion files in one command.
 
 These exist on the 8088 but the book does not use them. Do not use them unless the student says yes: `lea`, `neg`, `not`, `cbw`, `cwd`, `sar`, `sal`, `xlat`, `loope`, `loopne`, anything from chapters 10 to 17.
 

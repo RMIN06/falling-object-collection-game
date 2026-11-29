@@ -1,13 +1,21 @@
 #!/bin/bash
-# Checks the assembly file for things the course book does not cover
+# Checks assembly files for things the course book does not cover
 # or that the 8088 cannot run. Run it before every commit.
-# usage: bash tools/check_rules.sh [file]
+# usage: bash tools/check_rules.sh [file ...]
 
-f="${1:-src/game.asm}"
+if [ "$#" -eq 0 ]; then
+    set -- src/*.asm
+fi
 fail=0
 
-# strip comments so words inside comments do not trigger anything
-clean=$(sed -E 's/;.*//' "$f")
+# Strip comments and allow the five module includes at the entry point.
+clean=$(for f in "$@"; do
+    if [ "${f##*/}" = game.asm ]; then
+        sed -E 's/;.*//; /^[[:space:]]*%include[[:space:]]+"(data|graphics|input|gameplay|screens)\.asm"[[:space:]]*$/d' "$f" || exit 1
+    else
+        sed -E 's/;.*//' "$f" || exit 1
+    fi
+done) || exit 1
 
 check_fail () {   # $1 = message, $2 = regex
     hits=$(echo "$clean" | grep -n -i -E "$2")
@@ -35,6 +43,6 @@ check_fail "directive not in the book (equ, macros, includes, MASM style)" '(^|\
 check_warn "instruction not used in the book" '\b(lea|neg|not|cwd|cbw|sar|sal|xlat|loopz|loopnz|loope|loopne)\b'
 
 if [ $fail -eq 0 ]; then
-    echo "OK    nothing outside the book found in $f"
+    echo "OK    assembly rules passed for $*"
 fi
 exit $fail

@@ -43,3 +43,10 @@ missing_art:
         int 0x21
         mov ax, 0x4c01
         int 0x21
+
+; Assemble this file to pull in all five modules.
+%include "data.asm"
+%include "graphics.asm"
+%include "input.asm"
+%include "gameplay.asm"
+%include "screens.asm"
