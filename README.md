@@ -45,6 +45,8 @@ nasm game.asm -f bin -o game.com
 game.com
 ```
 
+The Windows build also exports a standalone `build/game.asm`. For a one-file source copy, use that file with the same DOSBox commands and the three `.DAT` files.
+
 For submission, include the six `.asm` files in `src/`, `tools/build.ps1`, and the three `.DAT` files in `docs/`. The build script uses these paths to assemble the complete game.
 
 ## Graphics
