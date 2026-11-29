@@ -56,17 +56,32 @@ def cutout(filename):
 
 def make_sprite(filename):
     artwork = cutout(filename)
-    artwork.thumbnail((22, 22), Image.Resampling.LANCZOS)
+    if filename == "bucket.png":
+        # Make the wide source art a little taller so it reads at game size.
+        artwork = artwork.resize((20, 16), Image.Resampling.LANCZOS)
+    else:
+        artwork.thumbnail((22, 22), Image.Resampling.LANCZOS)
     canvas = Image.new("RGBA", (24, 24))
     canvas.paste(artwork, ((24 - artwork.width) // 2, (24 - artwork.height) // 2))
     colors = index_pixels(canvas, transparent=True)
-    if filename in ("bomb.jpg", "bucket.png"):
+    if filename == "bucket.png":
+        alpha = canvas.getchannel("A").point(lambda value: 255 if value >= 128 else 0)
+        outline = alpha.filter(ImageFilter.MaxFilter(3)).get_flattened_data()
+        shadow = alpha.filter(ImageFilter.MaxFilter(5)).get_flattened_data()
+        for i, (red, green, blue, opacity) in enumerate(canvas.get_flattened_data()):
+            if opacity >= 128:
+                light = (red + 2 * green + blue) // 4
+                colors[i] = 11 if light >= 90 else 3 if light >= 45 else 1
+            elif outline[i]:
+                colors[i] = 15
+            elif shadow[i]:
+                colors[i] = 0
+    elif filename == "bomb.jpg":
         alpha = canvas.getchannel("A").point(lambda value: 255 if value >= 128 else 0)
         outline = alpha.filter(ImageFilter.MaxFilter(3))
-        color = 7 if filename == "bomb.jpg" else 10
         for i, value in enumerate(outline.get_flattened_data()):
             if value and colors[i] == 255:
-                colors[i] = color
+                colors[i] = 7
     return colors
 
 
