@@ -8,91 +8,54 @@
 [org 0x0100]
         jmp start
 
-game_title:        db 'COIN CATCH'
-score:             dw 0
-time_left:         dw 120          ; two minutes in seconds
 
-time_label: db 'Time: '
+game_title: db 'COIN CATCH'
+score:      dw 0
+time_left:  dw 120
 
-score_label: db 'Score: '
-
-game_divider: times 80 db '-'
-
-controls_heading: db 'HOW TO PLAY'
-
-movement_help: db 'Move the bucket with the LEFT and RIGHT arrow keys'
-
-catch_help: db 'Catch the coins to score points'
-
-points_help: db 'Small coin = 5    Gold coin = 10    Diamond = 15'
-
-bomb_help: db 'Do n', 'ot catch the bomb, it ends the game' ; the checker flags not inside text
-
-time_help: db 'You have 2 minutes'
-
-start_prompt: db 'Press Ent', 'er to Start' ; the checker flags Enter inside text
-
+time_label: db 'TIME'
+score_label: db 'SCORE'
+pause_hint: db 'P: PAUSE'
+pause_message: db 'PAUSED - P TO RESUME'
+movement_help: db 'ARROWS MOVE THE BUCKET'
+points_help: db 'COINS SCORE 5 / 10 / 15'
+bomb_help: db 'DODGE BOMBS     P TO PAUSE'
+start_prompt: db 'PRESS ENT', 'ER TO START'
+blank_prompt: times 20 db ' '
 game_over_title: db 'GAME OVER'
+final_score_label: db 'FINAL SCORE'
+exit_prompt: db 'ENT', 'ER: PLAY AGAIN   ESC: EXIT'
+art_filename: db 'COINART.DAT', 0
+art_error: db 'Put COINART.DAT beside GAME.COM.', 13, 10, '$'
 
-final_score_label: db 'Final Score: '
-
-exit_prompt: db 'Ent', 'er: Play again    Esc: Exit'
-pause_hint: db 'P: Pause'
-pause_message: db 'PAUSED - Press P to continue'
-
-; Phase 1 placeholders. Each object still has three rows of three characters.
-coin_small:        db '   '
-                   db ' o '
-                   db '   '
-
-coin_gold:         db '   '
-                   db ' $ '
-                   db '   '
-
-diamond:           db '   '
-                   db ' * '
-                   db '   '
-
-bomb:              db '   '
-                   db ' X '
-                   db '   '
-
-bucket:            db '   '
-                   db '   '
-                   db '\_/'
-
-; Text rows store x, y, attribute, string address, and length.
+; Rows contain text column, row, colors, address, and length.
 hud_text:
-        dw 2, 0, 0x0f, time_label, 6
-        dw 35, 0, 0x0e, game_title, 10
-        dw 66, 0, 0x0f, score_label, 7
-        dw 0, 1, 0x07, game_divider, 80
-        dw 71, 1, 0x0f, pause_hint, 8
-
-start_text:
-        dw 35, 4, 0x0e, game_title, 10
-        dw 34, 12, 0x0b, controls_heading, 11
-        dw 15, 14, 0x07, movement_help, 50
-        dw 24, 15, 0x07, catch_help, 31
-        dw 16, 16, 0x07, points_help, 48
-        dw 20, 17, 0x07, bomb_help, 39
-        dw 31, 18, 0x07, time_help, 18
-        dw 30, 21, 0x8f, start_prompt, 20 ; bright white with text mode blink
-
-end_text:
-        dw 35, 8, 0x0c, game_over_title, 9
-        dw 31, 12, 0x0e, final_score_label, 13
-        dw 25, 18, 0x0f, exit_prompt, 30
-
+        dw 1, 0, 0x0f, time_label, 4
+        dw 15, 0, 0x0e, game_title, 10
+        dw 28, 0, 0x0f, score_label, 5
+        dw 15, 1, 0x0a, pause_hint, 8
+start_button:
+        dw 10, 19, 0x0f, start_prompt, 20
+resume_text:
+        dw 10, 1, 0x0f, blank_prompt, 20
 pause_text:
-        dw 26, 13, 0x1f, pause_message, 28
+        dw 10, 1, 0x0e, pause_message, 20
+start_text:
+        dw 15, 5, 0xf0, game_title, 10
+        dw 9, 13, 0x0f, movement_help, 22
+        dw 9, 15, 0x0e, points_help, 23
+        dw 8, 17, 0x0a, bomb_help, 26
+end_text:
+        dw 15, 5, 0xf0, game_over_title, 9
+        dw 14, 12, 0x0f, final_score_label, 11
+        dw 5, 18, 0x0e, exit_prompt, 29
 
 ; Sprite rows store x, y, attribute, and sprite address.
 start_sprites:
-        dw 26, 7, 0x06, coin_small
-        dw 34, 7, 0x0e, coin_gold
-        dw 42, 7, 0x0b, diamond
-        dw 50, 7, 0x4f, bomb
+        dw 17, 9, 0x06, coin_small
+        dw 31, 9, 0x0e, coin_gold
+        dw 45, 9, 0x0b, diamond
+        dw 59, 9, 0x4f, bomb
 
 ; Current x, y, color, sprite, points, and left edge of the lane.
 ; Rows below 2 delay the start so the four objects arrive separately.
@@ -125,220 +88,345 @@ game_bucket:
         dw 38, 22, 0x0a, bucket
 
 end_bomb:
-        dw 38, 3, 0x4f, bomb
+        dw 38, 8, 0x4f, bomb
 
-; Fill the 80 by 25 text screen with spaces in the normal color.
-clear_screen:
-        push es
+
+previous_objects: times 24 dw 0
+previous_bucket: dw 38, 22, 0, bucket
+field_drawn: db 0
+erase_sprites: db 0
+background_ptr: dw 0
+sprite_limit: dw 0
+print_buffer: times 5 db 0
+
+; Match the order and sizes written by tools/build_art.py.
+menu_background:  times 16000 db 0
+field_background: times 16000 db 0
+coin_small: times 288 db 0
+coin_gold:  times 288 db 0
+diamond:    times 288 db 0
+bomb:       times 288 db 0
+bucket:     times 288 db 0
+art_font:   times 760 db 0
+
+
+; Load converted title, field, sprites, and font from the DOS data file.
+; Parameters: none. Carry is set if the file is missing or incomplete.
+load_art:
         push ax
+        push bx
         push cx
-        push di
-
-        mov ax, 0xb800
-        mov es, ax
-        xor di, di
-        mov ax, 0x0720          ; attribute 0x07 and space character 0x20
-        mov cx, 2000
-        cld
-        rep stosw
-
-        pop di
+        push dx
+        mov ax, 0x3d00          ; read-only open
+        mov dx, art_filename
+        int 0x21
+        jc art_load_done
+        mov bx, ax
+        mov ah, 0x3f
+        mov cx, 34200           ; size of the converted artwork
+        mov dx, menu_background
+        int 0x21
+        jc art_read_failed
+        cmp ax, cx
+        jne art_read_failed
+        mov ah, 0x3e
+        int 0x21
+        jmp art_load_done
+art_read_failed:
+        mov ah, 0x3e
+        int 0x21
+        stc
+art_load_done:
+        pop dx
         pop cx
+        pop bx
         pop ax
-        pop es
         ret
 
-; Print a string at a screen position with the given color.
-; Push x, y, attribute, string address, and length in that order.
+; Draw the 160 by 100 background at twice its size in the 320 by 200 mode.
+; Input: si points to the background.
+paint_background:
+        push ax
+        push bx
+        push cx
+        push dx
+        push si
+        mov [background_ptr], si
+        xor bx, bx              ; BIOS video page zero
+        xor dx, dx
+        cld
+background_row:
+        xor cx, cx
+background_pixel:
+        lodsb
+        mov ah, 0x0c
+        int 0x10
+        inc cx
+        int 0x10
+        inc dx
+        int 0x10
+        dec cx
+        int 0x10
+        dec dx
+        add cx, 2
+        cmp cx, 320
+        jb background_pixel
+        add dx, 2
+        cmp dx, 200
+        jb background_row
+        pop si
+        pop dx
+        pop cx
+        pop bx
+        pop ax
+        ret
+
+; Draw an 8 by 8 font glyph at pixel (cx, dx).
+; Input: al is the character and bl contains foreground and background colors.
+; Background 15 means draw only the foreground pixels.
+draw_glyph:
+        push ax
+        push bx
+        push cx
+        push dx
+        push si
+        push di
+        push bp
+        xor bh, bh
+        sub al, 32              ; font starts at ASCII space
+        xor ah, ah
+        shl ax, 1
+        shl ax, 1
+        shl ax, 1
+        mov si, art_font
+        add si, ax
+        mov bp, 8
+glyph_row:
+        mov di, 8
+        mov ah, [si]
+glyph_pixel:
+        shl ah, 1
+        push ax
+        mov al, bl
+        jc glyph_ink
+        shr al, 1
+        shr al, 1
+        shr al, 1
+        shr al, 1
+        cmp al, 15
+        je glyph_skip
+        jmp glyph_plot
+glyph_ink:
+        and al, 15
+glyph_plot:
+        mov ah, 0x0c
+        int 0x10
+glyph_skip:
+        pop ax
+        inc cx
+        dec di
+        jnz glyph_pixel
+        sub cx, 8
+        inc dx
+        inc si
+        dec bp
+        jnz glyph_row
+        pop bp
+        pop di
+        pop si
+        pop dx
+        pop cx
+        pop bx
+        pop ax
+        ret
+
+; Draw a string on the 40-column graphics text grid.
+; Push x, y, colors, string address, and length in that order.
 print_string:
         push bp
         mov bp, sp
-        push es
         push ax
+        push bx
         push cx
+        push dx
         push si
         push di
 
-        mov ax, 0xb800
-        mov es, ax
-        ; Convert (x, y) to a video byte offset: (y * 80 + x) * 2.
-        mov al, 80
-        mul byte [bp+10]
-        add ax, [bp+12]
-        shl ax, 1
-        mov di, ax
-
+        mov cx, [bp+12]
+        mov dx, [bp+10]
+        shl cx, 1
+        shl cx, 1
+        shl cx, 1
+        shl dx, 1
+        shl dx, 1
+        shl dx, 1
+        mov bx, [bp+8]
         mov si, [bp+6]
-        mov cx, [bp+4]
-        mov ah, [bp+8]
-        jcxz print_string_done  ; an empty string needs no screen writes
+        mov di, [bp+4]
         cld
-
 next_string_character:
+        cmp di, 0
+        je print_string_done
         lodsb
-        stosw
-        loop next_string_character
-
+        call draw_glyph
+        add cx, 8
+        dec di
+        jmp next_string_character
 print_string_done:
         pop di
         pop si
+        pop dx
         pop cx
+        pop bx
         pop ax
-        pop es
         pop bp
         ret 10
 
-; Print an unsigned number at a screen position with the given color.
-; Push x, y, attribute, and number in that order.
+; Convert an unsigned number to ASCII and print it.
+; Push x, y, colors, and number in that order.
 print_number:
         push bp
         mov bp, sp
-        push es
         push ax
         push bx
         push cx
         push dx
-        push di
-
-        mov ax, 0xb800
-        mov es, ax
-        ; Convert (x, y) to a video byte offset: (y * 80 + x) * 2.
-        mov al, 80
-        mul byte [bp+8]
-        add ax, [bp+10]
-        shl ax, 1
-        mov di, ax
+        push si
 
         mov ax, [bp+4]
         mov bx, 10
-        mov cx, 0
-
-next_number_digit:
-        mov dx, 0               ; clear the high word before dividing
-        div bx                  ; ax gets the quotient, dx gets the digit
-        add dl, 0x30            ; turn the digit into an ASCII character
-        push dx                 ; save the character for printing in reverse order
+        xor cx, cx
+        mov si, print_buffer+5
+number_digit:
+        xor dx, dx
+        div bx
+        add dl, '0'
+        dec si
+        mov [si], dl
         inc cx
         cmp ax, 0
-        jne next_number_digit
-        cld
+        jne number_digit
 
-write_number_digit:
-        pop ax
-        mov ah, [bp+6]
-        stosw
-        loop write_number_digit
+        push word [bp+10]
+        push word [bp+8]
+        push word [bp+6]
+        push si
+        push cx
+        call print_string
 
-        pop di
+        pop si
         pop dx
         pop cx
         pop bx
         pop ax
-        pop es
         pop bp
         ret 8
 
-; Print remaining time from 0 to 5999 seconds as mm:ss.
-; Push x, y, attribute, and seconds in that order.
+; Convert seconds to mm:ss and print the five characters.
+; Push x, y, colors, and seconds in that order.
 print_time:
         push bp
         mov bp, sp
-        push es
         push ax
         push bx
         push dx
-        push di
-
-        mov ax, 0xb800
-        mov es, ax
-        ; Convert (x, y) to a video byte offset: (y * 80 + x) * 2.
-        mov al, 80
-        mul byte [bp+8]
-        add ax, [bp+10]
-        shl ax, 1
-        mov di, ax
 
         mov ax, [bp+4]
-        mov dx, 0               ; clear the high word before dividing
-        mov bx, 60              ; seconds per minute
-        div bx                  ; ax gets minutes, dx gets leftover seconds
-        push dx
+        xor dx, dx
+        mov bx, 60
+        div bx
+        mov bl, 10
+        div bl
+        add ax, 0x3030          ; convert the two digit bytes to ASCII
+        mov [print_buffer], ax
+        mov byte [print_buffer+2], ':'
+        mov ax, dx
+        div bl
+        add ax, 0x3030
+        mov [print_buffer+3], ax
 
-        mov bl, 10              ; split each time field into tens and ones
-        cld
-        div bl                  ; al gets tens, ah gets ones
-        mov dl, ah              ; keep the ones digit before setting the color
-        mov ah, [bp+6]
-        add al, 0x30
-        stosw
-        mov al, dl
-        add al, 0x30
-        stosw
-        mov al, ':'
-        stosw
+        push word [bp+10]
+        push word [bp+8]
+        push word [bp+6]
+        mov ax, print_buffer
+        push ax
+        mov ax, 5
+        push ax
+        call print_string
 
-        pop ax
-        div bl                  ; al gets tens, ah gets ones
-        mov dl, ah              ; keep the ones digit before setting the color
-        mov ah, [bp+6]
-        add al, 0x30
-        stosw
-        mov al, dl
-        add al, 0x30
-        stosw
-
-        pop di
         pop dx
         pop bx
         pop ax
-        pop es
         pop bp
         ret 8
 
-; Draw a three-column, three-row object with the given color.
-; Push x, y, attribute, and sprite address in that order.
+; Draw a 12 by 24 sprite, or restore the background through its silhouette.
+; Push x, y, attribute (unused in graphics mode), and sprite address.
 draw_object:
         push bp
         mov bp, sp
-        push es
         push ax
+        push bx
         push cx
         push dx
         push si
         push di
 
-        mov ax, 0xb800
-        mov es, ax
-        ; Convert (x, y) to a video byte offset: (y * 80 + x) * 2.
-        mov al, 80
-        mul byte [bp+8]
-        add ax, [bp+10]
-        shl ax, 1
-        mov di, ax
-
+        mov cx, [bp+10]         ; convert the collision grid to pixels
+        shl cx, 1
+        shl cx, 1
+        mov dx, [bp+8]
+        shl dx, 1
+        shl dx, 1
+        shl dx, 1
         mov si, [bp+4]
-        mov ah, [bp+6]
-        mov dx, 3
+        mov ax, si
+        add ax, 288             ; 12 pixels times 24 rows
+        mov [sprite_limit], ax
+        xor bx, bx
         cld
-
-next_object_row:
-        mov cx, 3
-
-next_object_column:
+sprite_row:
+        mov ax, dx
+        shr ax, 1
+        mov di, 160
+        push dx
+        mul di
+        pop dx
+        add ax, [background_ptr]
+        mov di, ax              ; first background pixel in this row
+        mov bp, 12
+sprite_pixel:
         lodsb
-        stosw
-        loop next_object_column
-
-        add di, 154             ; skip the other 77 cells to reach the next row
-        dec dx
-        jnz next_object_row
+        cmp al, 255             ; transparent sprite pixel
+        je sprite_skip
+        cmp byte [erase_sprites], 0
+        je sprite_plot
+        push cx
+        shr cx, 1
+        add di, cx
+        mov al, [di]
+        sub di, cx
+        pop cx
+sprite_plot:
+        mov ah, 0x0c
+        int 0x10
+sprite_skip:
+        inc cx
+        dec bp
+        jnz sprite_pixel
+        sub cx, 12
+        inc dx
+        mov ax, si
+        ; The sprite starts at a fixed address and occupies 288 bytes.
+        cmp ax, [sprite_limit]
+        jb sprite_row
 
         pop di
         pop si
         pop dx
         pop cx
+        pop bx
         pop ax
-        pop es
         pop bp
         ret 8
 
@@ -403,11 +491,11 @@ draw_hud:
 
         mov ax, hud_text
         push ax
-        mov ax, 5               ; number of text lines to draw
+        mov ax, 4               ; number of text lines to draw
         push ax
         call print_text_table
 
-        mov ax, 8
+        mov ax, 6
         push ax
         mov ax, 0
         push ax
@@ -416,7 +504,7 @@ draw_hud:
         push word [time_left]
         call print_time
 
-        mov ax, 73
+        mov ax, 34
         push ax
         mov ax, 0
         push ax
@@ -671,7 +759,8 @@ catches_done:
         pop ax
         ret
 
-; Clear the field below the HUD, then draw the visible objects and bucket.
+
+; Erase the old positions and draw the current objects and bucket.
 ; Parameters: none.
 draw_playfield:
         push ax
@@ -679,39 +768,64 @@ draw_playfield:
         push si
         push di
         push es
-        mov ax, 0xb800
-        mov es, ax
-        mov di, 320             ; two HUD rows of 160 bytes each
-        mov ax, 0x0720          ; space in the normal color
-        mov cx, 1840            ; 23 playfield rows of 80 cells
-        cld
-        rep stosw
 
-        mov cx, 4
+        cmp byte [field_drawn], 0
+        je paint_current_field
+        mov byte [erase_sprites], 1
+        mov si, previous_objects
+        call draw_falling_objects
+        mov si, previous_bucket
+        call draw_field_bucket
+
+paint_current_field:
+        mov byte [erase_sprites], 0
         mov si, falling_objects
-next_visible_object:
-        cmp word [si+2], 2      ; skip objects still waiting to spawn
-        jl skip_hidden_object
-        push word [si]
-        push word [si+2]
-        push word [si+4]
-        push word [si+6]
-        call draw_object
-skip_hidden_object:
-        add si, 12
-        loop next_visible_object
+        call draw_falling_objects
+        mov si, game_bucket
+        call draw_field_bucket
 
-        mov ax, game_bucket
-        push ax
-        mov ax, 1
-        push ax
-        call draw_sprite_table
+        ; Save positions so the next frame can restore the underlying art.
+        mov ax, ds
+        mov es, ax
+        mov si, falling_objects
+        mov di, previous_objects
+        mov cx, 24
+        cld
+        rep movsw
+        mov ax, [game_bucket]
+        mov [previous_bucket], ax
+        mov byte [field_drawn], 1
 
         pop es
         pop di
         pop si
         pop cx
         pop ax
+        ret
+
+; Draw the visible objects from the four records at si.
+draw_falling_objects:
+        push cx
+        push si
+        mov cx, 4
+next_visible_object:
+        cmp word [si+2], 2
+        jl skip_hidden_object
+        call draw_field_bucket
+skip_hidden_object:
+        add si, 12
+        loop next_visible_object
+        pop si
+        pop cx
+        ret
+
+; Draw the sprite described by the first four words at si.
+draw_field_bucket:
+        push word [si]
+        push word [si+2]
+        push word [si+4]
+        push word [si+6]
+        call draw_object
         ret
 
 ; Restore the initial state before each round.
@@ -748,6 +862,8 @@ reset_round:
         mov byte [paused], 0
         mov byte [pause_held], 0
         mov byte [pause_requested], 0
+        mov byte [field_drawn], 0
+        mov byte [erase_sprites], 0
 
         pop es
         pop di
@@ -777,7 +893,12 @@ update_pause:
 resume_field:
         mov byte [left_tap], 0
         mov byte [right_tap], 0
-        mov byte [field_changed], 1
+        mov ax, resume_text
+        push ax
+        mov ax, 1
+        push ax
+        call print_text_table
+        call draw_hud
 pause_update_done:
         pop ax
         ret
@@ -786,7 +907,9 @@ pause_update_done:
 ; Parameters: none.
 play_round:
         push ax
-        call clear_screen
+        push si
+        mov si, field_background
+        call paint_background
         call draw_hud
         call draw_playfield
         call install_game_interrupts
@@ -827,31 +950,60 @@ check_hud:
 finish_round:
         call restore_game_interrupts
         call drain_keys
+        pop si
         pop ax
         ret
 
-; Wait until the player presses Enter.
+
+; Wait for Enter and blink the prompt using the game timer.
+; Parameters: none.
 wait_for_enter:
         push ax
-
-read_next_key:
-        mov ah, 0                ; BIOS service 0 waits for a key
+        push bx
+        call install_game_interrupts
+        mov bh, 0              ; the prompt is visible when the menu opens
+check_start_key:
+        mov ah, 1
         int 0x16
-        cmp al, 13               ; Enter has ASCII code 13
-        jne read_next_key
-
+        jz update_start_prompt
+        mov ah, 0
+        int 0x16
+        cmp al, 13
+        je start_key_ready
+update_start_prompt:
+        mov al, [timer_ticks]
+        and al, 8              ; toggle approximately twice a second
+        cmp al, bh
+        je check_start_key
+        mov bh, al
+        mov ax, start_prompt
+        cmp bh, 0
+        je paint_start_prompt
+        mov ax, blank_prompt
+paint_start_prompt:
+        mov [start_button+6], ax
+        mov ax, start_button
+        push ax
+        mov ax, 1
+        push ax
+        call print_text_table
+        jmp check_start_key
+start_key_ready:
+        call restore_game_interrupts
+        pop bx
         pop ax
         ret
 
 ; Draw the title, controls, and start prompt.
 show_start_screen:
         push ax
-
-        call clear_screen
+        push si
+        mov si, menu_background
+        call paint_background
 
         mov ax, start_text
         push ax
-        mov ax, 8               ; number of text lines to draw
+        mov ax, 4               ; number of text lines to draw
         push ax
         call print_text_table
 
@@ -861,14 +1013,22 @@ show_start_screen:
         push ax
         call draw_sprite_table
 
+        mov ax, start_button
+        push ax
+        mov ax, 1
+        push ax
+        call print_text_table
+
+        pop si
         pop ax
         ret
 
 ; Draw the game over message, final score, and exit prompt.
 show_end_screen:
         push ax
-
-        call clear_screen
+        push si
+        mov si, menu_background
+        call paint_background
 
         mov ax, end_bomb
         push ax
@@ -882,19 +1042,24 @@ show_end_screen:
         push ax
         call print_text_table
 
-        mov ax, 44
+        mov ax, 19
         push ax
-        mov ax, 12
+        mov ax, 14
         push ax
         mov ax, 0x0e            ; bright yellow on black
         push ax
         push word [score]
         call print_number
 
+        pop si
         pop ax
         ret
 
 start:
+        call load_art
+        jc missing_art
+        mov ax, 0x000d          ; 320 by 200 graphics mode from example 12.3
+        int 0x10
         call show_start_screen
         call wait_for_enter
 
@@ -911,6 +1076,14 @@ read_end_choice:
         cmp al, 27              ; Escape returns to DOS
         jne read_end_choice
 
-        call clear_screen        ; erase the game screen before returning to DOS
+        mov ax, 0x0003          ; restore DOS text mode
+        int 0x10
         mov ax, 0x4c00
+        int 0x21
+
+missing_art:
+        mov dx, art_error
+        mov ah, 9
+        int 0x21
+        mov ax, 0x4c01
         int 0x21
