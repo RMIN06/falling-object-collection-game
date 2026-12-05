@@ -4,7 +4,7 @@
 
 **A DOS arcade game written in Intel 8088 assembly for the Computer Organization and Assembly Language course.**
 
-Move the bucket, catch coins and gems, and dodge bombs. A round starts with **two minutes** on the clock. The game ends when time runs out or you catch a bomb.
+Move the bucket, catch coins and gems, and dodge bombs. A round starts with **two minutes** on the clock. The game ends when time runs out or you catch bomb
 
 ## Screenshots
 
