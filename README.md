@@ -1,10 +1,14 @@
-![Coin Catch — an 8088 assembly game built for DOS](docs/coin-catch-banner.png)
-
 # Coin Catch
+
+![COIN CATCH in colorful pixel lettering](docs/coin-catch-title.svg)
 
 **A DOS arcade game written in Intel 8088 assembly for the Computer Organization and Assembly Language course.**
 
 Move the bucket, catch coins and gems, and dodge bombs. A round starts with **two minutes** on the clock. The game ends when time runs out or you catch a bomb.
+
+## Screenshots
+
+![DOSBox screenshots of the title screen with team credits, the jungle playfield, and the game-over screen](docs/phase2-preview.png)
 
 ## Play
 
@@ -50,8 +54,6 @@ The Windows build also exports a standalone `build/game.asm`. For a one-file sou
 For submission, include the six `.asm` files in `src/`, `tools/build.ps1`, and the three `.DAT` files in `docs/`. The build script uses these paths to assemble the complete game.
 
 ## Graphics
-
-![DOSBox captures of the title screen, jungle playfield, and game over menu](docs/phase2-preview.png)
 
 The graphics use the course book’s **320 × 200 video mode** and a **16-color** palette. The backgrounds are converted directly to 320 × 200. Each sprite occupies a **24 × 24 pixel** area, equal to three by three 8-pixel character cells.
 
